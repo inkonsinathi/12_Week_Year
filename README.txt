@@ -1,29 +1,47 @@
-12 WEEK YEAR PWA
-================
+12 WEEK YEAR PWA v4 — FLEXIBLE CYCLES + WEIGHTED SCORING
+=====================================
 
-Files
------
-index.html            Main tracker
-manifest.webmanifest  PWA metadata
-sw.js                 Offline service worker
-icons/                 App icons
+WHAT CHANGED
+- Added a Manage tab for cycle configuration.
+- Current cycle priorities can be edited without changing HTML.
+- New cycles can copy the previous priorities or start blank.
+- Starting a new cycle automatically archives the current active cycle.
+- Archived cycles remain read-only and keep their original results.
+- Compare now uses the selected cycle and the immediately previous cycle.
+- Existing Year 1 / Year 2 local data keys remain unchanged.
+- Added proper PWA icons and bumped offline cache to v3.
+
+SAFE UPDATE PROCEDURE
+1. In the currently installed app, tap Export data and save the JSON backup.
+2. In GitHub repository 12_Week_Year, upload/replace index.html, manifest.webmanifest, sw.js, and the icons folder from this package.
+3. Commit the changes to main.
+4. Wait for GitHub Pages to redeploy.
+5. Open the installed app while online once, then close and reopen it.
+6. Your current local progress should remain because the storage keys were preserved.
+
+HOW TO START A FUTURE CYCLE
+1. Open Manage.
+2. Tap New Cycle.
+3. Enter the cycle name and start date.
+4. Choose whether to copy the current priorities or start blank.
+5. Edit/add/remove goals in Manage.
+6. Set the weekly fitness target to 0 if you do not want fitness tracked in that cycle.
 
 IMPORTANT
----------
-A PWA cannot be installed from a file:// or content:// URL. Chrome requires the app
-to be served from HTTPS (or localhost). Once installed, this version works offline.
+Do not clear Chrome site data for the GitHub Pages address unless you have exported a backup first.
 
-QUICK INSTALL
--------------
-1. Upload the contents of this folder to any HTTPS static host (for example GitHub
-   Pages, Netlify, Cloudflare Pages, or your own website). Keep the same folder layout.
-2. Open the HTTPS address in Chrome on your Android phone.
-3. Tap the "Install app" button in the tracker if it appears, or Chrome menu >
-   Add to Home screen / Install app.
-4. The 12 Week Year icon will appear on your phone and launch in standalone mode.
-5. After the first successful load, it can be opened without internet access.
+V4 WEIGHTED SCORING
+-------------------
+Year 2 scoring weights:
+- UNICEF Innocenti Units: 25%
+- EUCLID Academic Program: 15%
+- Infonex Proposals: 10%
+- Professional Courses: 10%
+- House Finishing: 10%
+- Workout: 10%
+- New Consultancy Secured: 10%
+- Books: 10%
 
-DATA
-----
-Tracker state is stored in localStorage on the phone under the installed site's origin.
-The existing Export data button still creates a JSON backup.
+The overall score is now a weighted score rather than an item-count average. Goal weights and the Workout weight can be adjusted from Manage for future cycles. The Manage tab shows the total configured scoring weight and flags it when it is not 100%.
+
+Existing local progress is preserved. V4 migrates older v3 cycle configurations by adding these weights when they are missing.

@@ -209,7 +209,23 @@
     .compare-bar-pct { font-family: 'DM Mono', monospace; font-size: 11px; width: 40px; text-align: right; color: var(--ink-soft); }
     .compare-na { font-family: 'DM Mono', monospace; font-size: 11px; color: var(--ink-faint); font-style: italic; }
 
-    @media (max-width: 640px) {
+    .manage-card { background:var(--surface); border:1px solid var(--line); border-radius:var(--radius-lg); padding:24px 26px; margin-bottom:20px; }
+  .manage-head { display:flex; justify-content:space-between; align-items:flex-start; gap:16px; margin-bottom:20px; flex-wrap:wrap; }
+  .manage-summary { font-family:'DM Mono',monospace; font-size:12px; color:var(--ink-soft); background:var(--teal-tint); padding:10px 12px; border-radius:var(--radius-sm); margin-bottom:18px; }
+  .manage-grid { display:grid; grid-template-columns:2fr 1fr 1fr 1fr; gap:14px; }
+  .manage-grid label, .goal-edit-grid label { font-family:'DM Mono',monospace; font-size:10px; letter-spacing:.05em; color:var(--ink-faint); text-transform:uppercase; }
+  .manage-input { display:block; width:100%; margin-top:6px; padding:9px 10px; border:1px solid var(--line); border-radius:var(--radius-sm); background:#fff; color:var(--ink); font:13px 'Inter',sans-serif; }
+  .manage-input:disabled { background:var(--line-soft); color:var(--ink-faint); }
+  .manage-actions { margin-top:16px; }
+  .primary-action,.secondary-action,.danger-action { border-radius:var(--radius-sm); padding:9px 14px; cursor:pointer; font:500 12px 'DM Mono',monospace; border:1px solid var(--teal); }
+  .primary-action { background:var(--teal); color:#fff; }
+  .secondary-action { background:#fff; color:var(--teal-deep); }
+  .danger-action { background:#fff; color:#B23B3B; border-color:#D9A6A6; }
+  .goal-edit-row { border-top:1px solid var(--line-soft); padding:16px 0; }
+  .goal-edit-row:first-child { border-top:none; padding-top:0; }
+  .goal-edit-grid { display:grid; grid-template-columns:70px 2fr 78px 90px 100px 2fr auto; gap:10px; align-items:end; }
+  .goal-edit-grid .manage-input { margin-top:5px; }
+  @media (max-width: 640px) {
       #header { padding: 22px 20px; }
       .header-title { font-size: 24px; }
       .header-score-num { font-size: 30px; }
@@ -218,6 +234,7 @@
       #content { padding: 24px 16px 48px; }
       .goal-grid, .goals-grid { grid-template-columns: 1fr; }
       .stat-compare-grid { grid-template-columns: 1fr; }
+      .manage-grid, .goal-edit-grid { grid-template-columns: 1fr; }
       .week-tick-label { display: none; }
     }
   </style>
@@ -264,6 +281,7 @@
     <button class="tab-btn" data-tab="goals">Goals</button>
     <button class="tab-btn" data-tab="workout">Workout</button>
     <button class="tab-btn" data-tab="compare">Compare</button>
+    <button class="tab-btn" data-tab="manage">Manage</button>
   </div>
 </div>
 
@@ -334,6 +352,36 @@
   <div id="tab-compare" class="tab-panel">
     <div class="stat-compare-grid" id="compare-stats"></div>
     <div class="compare-card" id="compare-goals"></div>
+  </div>
+
+  <!-- MANAGE -->
+  <div id="tab-manage" class="tab-panel">
+    <div class="manage-card">
+      <div class="manage-head">
+        <div>
+          <div class="workout-title">Cycle & Priority Setup</div>
+          <div class="workout-sub">Keep the 12-week engine permanent; change priorities whenever a new cycle begins.</div>
+        </div>
+        <button id="new-cycle-btn" class="primary-action">＋ New Cycle</button>
+      </div>
+      <div id="manage-cycle-summary" class="manage-summary"></div>
+      <div class="manage-grid">
+        <label>Cycle title<input id="manage-label" class="manage-input" type="text"></label>
+        <label>Start date<input id="manage-start" class="manage-input" type="date"></label>
+        <label>Weekly fitness target (km)<input id="manage-run-target" class="manage-input" type="number" min="0" step="1"></label>
+        <label>Workout weight (%)<input id="manage-workout-weight" class="manage-input" type="number" min="0" max="100" step="1"></label>
+      </div>
+      <div id="manage-weight-summary" class="manage-summary" style="margin-top:14px;margin-bottom:0;"></div>
+      <div class="manage-actions"><button id="save-cycle-config-btn" class="primary-action">Save cycle settings</button></div>
+    </div>
+    <div class="manage-card">
+      <div class="manage-head"><div><div class="workout-title">Priorities / Goals</div><div class="workout-sub">These belong to the selected cycle and are frozen when the cycle is archived.</div></div><button id="add-goal-btn" class="secondary-action">＋ Add goal</button></div>
+      <div id="goal-editor"></div>
+    </div>
+    <div class="manage-card">
+      <div class="workout-title">Cycle transition</div>
+      <div class="workout-sub" style="margin-top:6px;line-height:1.6">When you create a new cycle, the current active cycle is archived automatically. You can copy its priorities as a starting template or begin blank. Historical results remain intact for comparison.</div>
+    </div>
   </div>
 
 </div>
@@ -428,7 +476,7 @@
   let calendarMonthOffset = 0;
   const STORAGE_PREFIX = "12wy_v2_";
 
-  const CYCLES = {
+  const BASE_CYCLES = {
     y1: {
       id: "y1",
       label: "Year 1 (Jun 1 – Aug 23, 2026)",
@@ -437,6 +485,7 @@
       readOnly: true,
       runTarget: 32,
       runTotal: 384,
+      workoutWeight: 10,
       split: [
         {day:"Mon", activity:"Rest / Walk", km:"—"},
         {day:"Tue", activity:"Easy Run", km:"6km"},
@@ -447,12 +496,12 @@
         {day:"Sun", activity:"Walk", km:"3km"},
       ],
       goals: [
-        { id:"innocenti", label:"UNICEF Innocenti Units", icon:"🌍", target:6, unit:"units", color:"#1CABE2", description:"3 units per 6 weeks", items:["Unit 1","Unit 2","Unit 3","Unit 4","Unit 5","Unit 6"] },
-        { id:"infonex", label:"Infonex Proposals", icon:"📝", target:5, unit:"proposals", color:"#F26A21", description:"5 proposals in 12 weeks", items:["Proposal 1","Proposal 2","Proposal 3","Proposal 4","Proposal 5"] },
-        { id:"consultancy", label:"New Consultancy Secured", icon:"🤝", target:1, unit:"secured", color:"#00A651", description:"1 new consultancy by week 12", items:["Consultancy secured"] },
-        { id:"gis", label:"GIS Mapping Course", icon:"🗺️", target:10, unit:"modules", color:"#374EA2", description:"Complete full course in 12 weeks", items:["Module 1","Module 2","Module 3","Module 4","Module 5","Module 6","Module 7","Module 8","Module 9","Module 10"] },
-        { id:"exams", label:"Oral Exams", icon:"🎓", target:2, unit:"exams", color:"#E2231A", description:"2 oral exams by end of June", items:["Exam 1","Exam 2"] },
-        { id:"house", label:"House Finishing", icon:"🏠", target:12, unit:"sessions", color:"#8DC63F", description:"Weekly progress sessions", items:Array.from({length:12},(_,i)=>`Week ${i+1} session`) }
+        { id:"innocenti", weight:25, label:"UNICEF Innocenti Units", icon:"🌍", target:6, unit:"units", color:"#1CABE2", description:"3 units per 6 weeks", items:["Unit 1","Unit 2","Unit 3","Unit 4","Unit 5","Unit 6"] },
+        { id:"infonex", weight:10, label:"Infonex Proposals", icon:"📝", target:5, unit:"proposals", color:"#F26A21", description:"5 proposals in 12 weeks", items:["Proposal 1","Proposal 2","Proposal 3","Proposal 4","Proposal 5"] },
+        { id:"consultancy", weight:10, label:"New Consultancy Secured", icon:"🤝", target:1, unit:"secured", color:"#00A651", description:"1 new consultancy by week 12", items:["Consultancy secured"] },
+        { id:"gis", weight:15, label:"GIS Mapping Course", icon:"🗺️", target:10, unit:"modules", color:"#374EA2", description:"Complete full course in 12 weeks", items:["Module 1","Module 2","Module 3","Module 4","Module 5","Module 6","Module 7","Module 8","Module 9","Module 10"] },
+        { id:"exams", weight:15, label:"Oral Exams", icon:"🎓", target:2, unit:"exams", color:"#E2231A", description:"2 oral exams by end of June", items:["Exam 1","Exam 2"] },
+        { id:"house", weight:10, label:"House Finishing", icon:"🏠", target:12, unit:"sessions", color:"#8DC63F", description:"Weekly progress sessions", items:Array.from({length:12},(_,i)=>`Week ${i+1} session`) }
       ],
       seedState: {
         completed: {"innocenti_0":true,"gis_0":true,"house_0":true,"house_1":true,"house_2":true,"innocenti_1":true,"innocenti_2":true,"innocenti_3":true,"house_3":true,"house_4":true,"house_5":true,"house_6":true,"house_7":true,"house_8":true,"house_9":true,"infonex_0":true,"house_10":true,"house_11":true,"infonex_1":true,"innocenti_4":true,"innocenti_5":true},
@@ -467,6 +516,7 @@
       readOnly: false,
       runTarget: 32,
       runTotal: 384,
+      workoutWeight: 10,
       split: [
         {day:"Mon", activity:"Rest / Walk", km:"—"},
         {day:"Tue", activity:"Easy Run", km:"6km"},
@@ -477,19 +527,19 @@
         {day:"Sun", activity:"Walk", km:"3km"},
       ],
       goals: [
-        { id:"innocenti", label:"UNICEF Innocenti Units", icon:"🌍", target:6, unit:"units", color:"#1CABE2", description:"3 units per 6 weeks", items:["Unit 1","Unit 2","Unit 3","Unit 4","Unit 5","Unit 6"] },
-        { id:"infonex", label:"Infonex Proposals", icon:"📝", target:5, unit:"proposals", color:"#F26A21", description:"5 proposals in 12 weeks", items:["Proposal 1","Proposal 2","Proposal 3","Proposal 4","Proposal 5"] },
-        { id:"consultancy", label:"New Consultancy Secured", icon:"🤝", target:1, unit:"secured", color:"#00A651", description:"1 new consultancy by week 12", items:["Consultancy secured"] },
-        { id:"courses", label:"Professional Courses", icon:"🗺️", target:12, unit:"weeks", color:"#374EA2", description:"QGIS for Spatial Data Analysis (5 wks) + Python (7 wks)", items:[
+        { id:"innocenti", weight:25, label:"UNICEF Innocenti Units", icon:"🌍", target:6, unit:"units", color:"#1CABE2", description:"3 units per 6 weeks", items:["Unit 1","Unit 2","Unit 3","Unit 4","Unit 5","Unit 6"] },
+        { id:"infonex", weight:10, label:"Infonex Proposals", icon:"📝", target:5, unit:"proposals", color:"#F26A21", description:"5 proposals in 12 weeks", items:["Proposal 1","Proposal 2","Proposal 3","Proposal 4","Proposal 5"] },
+        { id:"consultancy", weight:10, label:"New Consultancy Secured", icon:"🤝", target:1, unit:"secured", color:"#00A651", description:"1 new consultancy by week 12", items:["Consultancy secured"] },
+        { id:"courses", weight:10, label:"Professional Courses", icon:"🗺️", target:12, unit:"weeks", color:"#374EA2", description:"QGIS for Spatial Data Analysis (5 wks) + Python (7 wks)", items:[
             "QGIS – Week 1","QGIS – Week 2","QGIS – Week 3","QGIS – Week 4","QGIS – Week 5",
             "Python – Week 1","Python – Week 2","Python – Week 3","Python – Week 4","Python – Week 5","Python – Week 6","Python – Week 7"
           ] },
-        { id:"academic", label:"EUCLID Academic Program", icon:"🎓", target:3, unit:"items", color:"#E2231A", description:"MME-500 coursework + MME-400 & MME-450 exams", items:[
+        { id:"academic", weight:15, label:"EUCLID Academic Program", icon:"🎓", target:3, unit:"items", color:"#E2231A", description:"MME-500 coursework + MME-400 & MME-450 exams", items:[
             { text:"MME-500 Coursework", link:"https://www.euclid.int/asp/students/course-details.asp?CourseRef=2906" },
             "MME-400 Exam",
             "MME-450 Exam"
           ] },
-        { id:"house", label:"House Finishing", icon:"🏠", target:6, unit:"phases", color:"#8DC63F", description:"Six finishing phases across 12 weeks", items:[
+        { id:"house", weight:10, label:"House Finishing", icon:"🏠", target:6, unit:"phases", color:"#8DC63F", description:"Six finishing phases across 12 weeks", items:[
             "Install rails & shower doors (first 3 weeks)",
             "Complete quarters (second 3 weeks)",
             "Install beds & complete kitchen (first 3 weeks)",
@@ -497,7 +547,7 @@
             "Install gutters & water drainage (last 3 weeks)",
             "Complete car park (last 3 weeks)"
           ] },
-        { id:"books", label:"Books", icon:"📚", target:3, unit:"books", color:"#FFC20E", description:"2 audiobooks + 1 hardcopy", items:["Audiobook 1","Audiobook 2","Hardcopy Book"] }
+        { id:"books", weight:10, label:"Books", icon:"📚", target:3, unit:"books", color:"#FFC20E", description:"2 audiobooks + 1 hardcopy", items:["Audiobook 1","Audiobook 2","Hardcopy Book"] }
       ],
       seedState: {
         completed: {},
@@ -505,6 +555,49 @@
       }
     }
   };
+
+  let CYCLES = {};
+  const CONFIG_STORAGE_KEY = "12wy_v3_cycle_configs";
+
+  async function loadCycleConfigs() {
+    let overrides = {};
+    try {
+      const raw = localStorage.getItem(CONFIG_STORAGE_KEY);
+      if (raw) overrides = JSON.parse(raw);
+    } catch(e) {}
+    CYCLES = JSON.parse(JSON.stringify(BASE_CYCLES));
+    Object.keys(overrides || {}).forEach(id => {
+      if (CYCLES[id]) CYCLES[id] = { ...CYCLES[id], ...overrides[id] };
+      else CYCLES[id] = overrides[id];
+    });
+
+    // v4 scoring migration: preserve existing user data/config while adding explicit weights.
+    const defaultWeights = { innocenti:25, academic:15, infonex:10, courses:10, house:10, consultancy:10, books:10 };
+    Object.keys(CYCLES).forEach(id => {
+      const c = CYCLES[id];
+      if (c.workoutWeight == null) c.workoutWeight = 10;
+      c.goals = (c.goals || []).map(g => ({ ...g, weight: g.weight == null ? (defaultWeights[g.id] ?? 0) : Number(g.weight) }));
+    });
+  }
+
+  function persistCycleConfigs() {
+    const payload = {};
+    Object.keys(CYCLES).forEach(id => {
+      const c = CYCLES[id];
+      payload[id] = {
+        id:c.id, label:c.label, startDate:c.startDate, totalWeeks:c.totalWeeks || 12,
+        readOnly:!!c.readOnly, runTarget:Number(c.runTarget)||0,
+        runTotal:Number(c.runTotal)||((Number(c.runTarget)||0)*(c.totalWeeks||12)),
+        workoutWeight:Number(c.workoutWeight)||0,
+        split:c.split || [], goals:c.goals || [], seedState:c.seedState || {completed:{},weeklyKm:{}}
+      };
+    });
+    localStorage.setItem(CONFIG_STORAGE_KEY, JSON.stringify(payload));
+  }
+
+  function cycleIdsSorted() {
+    return Object.keys(CYCLES).sort((a,b) => new Date(CYCLES[a].startDate) - new Date(CYCLES[b].startDate));
+  }
 
   const COMPARE_MAP = [
     { label:"UNICEF Innocenti Units", y1:"innocenti", y2:"innocenti" },
@@ -564,7 +657,8 @@
     Object.keys(CYCLES).forEach(id => {
       payload.cycles[id] = {
         label: CYCLES[id].label,
-        goals: CYCLES[id].goals.map(g => ({ id: g.id, label: g.label, target: g.target, unit: g.unit })),
+        workoutWeight: Number(CYCLES[id].workoutWeight)||0,
+        goals: CYCLES[id].goals.map(g => ({ id: g.id, label: g.label, target: g.target, unit: g.unit, weight: Number(g.weight)||0 })),
         state: cycleStates[id]
       };
     });
@@ -611,10 +705,35 @@
     return c;
   }
 
+  function goalPct(cycleId, g) {
+    return g.target ? (getProgress(cycleId, g.id, g.target) / g.target) * 100 : 0;
+  }
+
+  function workoutPct(cycleId) {
+    const cyc = CYCLES[cycleId];
+    const target = Number(cyc.runTotal)||0;
+    if (!target) return 0;
+    return Math.min(100, (totalKm(cycleId) / target) * 100);
+  }
+
+  function totalConfiguredWeight(cycleId) {
+    const cyc = CYCLES[cycleId];
+    return (cyc.goals||[]).reduce((sum,g)=>sum+(Number(g.weight)||0),0) + (Number(cyc.workoutWeight)||0);
+  }
+
   function overallScore(cycleId) {
-    let done=0, total=0;
-    CYCLES[cycleId].goals.forEach(g => { done += getProgress(cycleId, g.id, g.target); total += g.target; });
-    return total ? Math.round((done/total)*100) : 0;
+    const cyc = CYCLES[cycleId];
+    let weightedPoints = 0;
+    let weightTotal = 0;
+    (cyc.goals||[]).forEach(g => {
+      const w = Number(g.weight)||0;
+      weightedPoints += goalPct(cycleId, g) * w;
+      weightTotal += w;
+    });
+    const ww = Number(cyc.workoutWeight)||0;
+    weightedPoints += workoutPct(cycleId) * ww;
+    weightTotal += ww;
+    return weightTotal ? Math.round(weightedPoints / weightTotal) : 0;
   }
 
   function totalKm(cycleId) {
@@ -636,7 +755,7 @@
     document.getElementById("banner-sub").textContent = `${cyc.totalWeeks - cw} weeks remaining in this 12-week year`;
     document.getElementById("banner-range").textContent = `Cycle: ${formatDate(new Date(cyc.startDate))} – ${formatDate(getCycleEndDate(viewCycleId))}`;
     document.getElementById("readonly-badge").style.display = cyc.readOnly ? "inline-block" : "none";
-    document.getElementById("dash-run-sub").textContent = `${cyc.runTarget}km/week target · 80% running`;
+    document.getElementById("dash-run-sub").textContent = `${cyc.runTarget}km/week target · 80% running · ${Number(cyc.workoutWeight)||0}% weight`;
     document.getElementById("dash-total-km-label").textContent = `of ${cyc.runTotal}km total`;
     document.getElementById("workout-sub").textContent = `Target: ${cyc.runTarget}km/week · ${cyc.runTotal}km total · 80% running`;
     renderWeekTicks(cw, cyc.totalWeeks);
@@ -776,7 +895,7 @@
           <span class="pill" style="background:${g.color}1E;color:${g.color}">${prog}/${g.target}</span>
         </div>
         <div class="goal-name">${g.label}</div>
-        <div class="goal-desc">${g.description}</div>
+        <div class="goal-desc">${g.description} · <strong>${Number(g.weight)||0}% weight</strong></div>
         <div class="progress-bar"><div class="progress-fill" style="width:${pct}%;background:${g.color}"></div></div>
         <div class="goal-pct">${pct}% complete</div>
       `;
@@ -792,12 +911,19 @@
     container.appendChild(calCard);
 
     document.getElementById("dash-total-km").textContent = tkm.toFixed(1);
-    document.getElementById("dash-km-bar").style.width = Math.min((tkm/cyc.runTotal)*100,100) + "%";
-    document.getElementById("dash-week-km-label").textContent = `This week: ${wkm}km / ${cyc.runTarget}km`;
-    const toGo = cyc.runTarget - wkm;
     const kmStatus = document.getElementById("dash-km-status");
-    kmStatus.textContent = wkm >= cyc.runTarget ? "✓ On target" : `${toGo.toFixed(1)}km to go`;
-    kmStatus.style.color = wkm >= cyc.runTarget ? "#0E8A6D" : "#F26A21";
+    if (cyc.runTarget > 0) {
+      document.getElementById("dash-km-bar").style.width = Math.min((tkm/cyc.runTotal)*100,100) + "%";
+      document.getElementById("dash-week-km-label").textContent = `This week: ${wkm}km / ${cyc.runTarget}km`;
+      const toGo = cyc.runTarget - wkm;
+      kmStatus.textContent = wkm >= cyc.runTarget ? "✓ On target" : `${toGo.toFixed(1)}km to go`;
+      kmStatus.style.color = wkm >= cyc.runTarget ? "#0E8A6D" : "#F26A21";
+    } else {
+      document.getElementById("dash-km-bar").style.width = "0%";
+      document.getElementById("dash-week-km-label").textContent = "Fitness tracking is off for this cycle";
+      kmStatus.textContent = "—";
+      kmStatus.style.color = "#94A0A6";
+    }
   }
 
   function openGoal(id) {
@@ -893,11 +1019,11 @@
     rows.innerHTML = "";
     for (let w=1; w<=cyc.totalWeeks; w++) {
       const km = state.weeklyKm[w] || 0;
-      const pct = Math.min((km/cyc.runTarget)*100, 100);
+      const pct = cyc.runTarget > 0 ? Math.min((km/cyc.runTarget)*100, 100) : 0;
       const isCurrent = w === cw;
       const isPast = w < cw;
       const isFuture = w > cw;
-      const barColor = km >= cyc.runTarget ? "#0E8A6D" : km > 0 ? "#F4A261" : "#E3EDF5";
+      const barColor = cyc.runTarget > 0 && km >= cyc.runTarget ? "#0E8A6D" : km > 0 ? "#F4A261" : "#E3EDF5";
 
       const row = document.createElement("div");
       row.className = "week-row" + (isFuture ? " future" : "");
@@ -913,7 +1039,7 @@
           <input class="week-input" type="number" min="0" max="100" step="0.1"
             value="${km || ""}" placeholder="0" ${(isFuture || cyc.readOnly) ? "disabled" : ""} data-week="${w}" />
           <span class="km-label">km</span>
-          <span class="week-status">${km >= cyc.runTarget ? "✓" : (km > 0 && isPast ? "⚠" : "")}</span>
+          <span class="week-status">${cyc.runTarget > 0 && km >= cyc.runTarget ? "✓" : (km > 0 && isPast && cyc.runTarget > 0 ? "⚠" : "")}</span>
         </div>
       `;
       rows.appendChild(row);
@@ -945,54 +1071,122 @@
     return Math.round((c/g.target)*100);
   }
 
+  function previousCycleId(cycleId) {
+    const ids = cycleIdsSorted();
+    const idx = ids.indexOf(cycleId);
+    return idx > 0 ? ids[idx-1] : null;
+  }
+
   function renderCompare() {
-    const y1Overall = overallScore("y1");
-    const y2Overall = overallScore("y2");
-    const y1Km = totalKm("y1");
-    const y2Km = totalKm("y2");
-
+    const currentId = viewCycleId;
+    const prevId = previousCycleId(currentId);
     const statsEl = document.getElementById("compare-stats");
-    statsEl.innerHTML = `
-      <div class="stat-compare-box">
-        <div class="stat-compare-year">${CYCLES.y1.label}</div>
-        <div class="stat-compare-pct">${y1Overall}%</div>
-        <div class="stat-compare-km">${y1Km.toFixed(1)}km of ${CYCLES.y1.runTotal}km logged</div>
-      </div>
-      <div class="stat-compare-box">
-        <div class="stat-compare-year">${CYCLES.y2.label}</div>
-        <div class="stat-compare-pct">${y2Overall}%</div>
-        <div class="stat-compare-km">${y2Km.toFixed(1)}km of ${CYCLES.y2.runTotal}km logged</div>
-      </div>
-    `;
-
     const goalsEl = document.getElementById("compare-goals");
-    goalsEl.innerHTML = "";
-    COMPARE_MAP.forEach(row => {
-      const y1pct = row.y1 ? pctFor("y1", row.y1) : null;
-      const y2pct = row.y2 ? pctFor("y2", row.y2) : null;
-      const y2Goal = row.y2 ? CYCLES.y2.goals.find(g => g.id === row.y2) : null;
-      const color = y2Goal ? y2Goal.color : "#1CABE2";
-      const div = document.createElement("div");
-      div.className = "compare-row";
-      div.innerHTML = `
-        <div class="compare-label">${row.label}</div>
-        <div class="compare-bar-line">
-          <span class="compare-bar-year">Year 1</span>
-          ${y1pct === null ? '<span class="compare-na">— not tracked in Year 1</span>' : `
-            <div class="compare-bar-track"><div class="compare-bar-fill" style="width:${y1pct}%;background:${color};opacity:0.55"></div></div>
-            <span class="compare-bar-pct">${y1pct}%</span>
-          `}
-        </div>
-        <div class="compare-bar-line">
-          <span class="compare-bar-year">Year 2</span>
-          ${y2pct === null ? '<span class="compare-na">—</span>' : `
-            <div class="compare-bar-track"><div class="compare-bar-fill" style="width:${y2pct}%;background:${color}"></div></div>
-            <span class="compare-bar-pct">${y2pct}%</span>
-          `}
-        </div>
-      `;
+    if (!prevId) {
+      statsEl.innerHTML = `<div class="stat-compare-box"><div class="stat-compare-year">${CYCLES[currentId].label}</div><div class="stat-compare-pct">${overallScore(currentId)}%</div><div class="stat-compare-km">No earlier cycle is available for comparison.</div></div>`;
+      goalsEl.innerHTML = '<div class="compare-row"><div class="compare-na">Comparison becomes available once you have at least two cycles.</div></div>';
+      return;
+    }
+    const a=CYCLES[prevId], b=CYCLES[currentId];
+    const aKm=totalKm(prevId), bKm=totalKm(currentId);
+    statsEl.innerHTML = `
+      <div class="stat-compare-box"><div class="stat-compare-year">${a.label}</div><div class="stat-compare-pct">${overallScore(prevId)}%</div><div class="stat-compare-km">${a.runTarget>0 ? aKm.toFixed(1)+'km logged' : 'Fitness not tracked'}</div></div>
+      <div class="stat-compare-box"><div class="stat-compare-year">${b.label}</div><div class="stat-compare-pct">${overallScore(currentId)}%</div><div class="stat-compare-km">${b.runTarget>0 ? bKm.toFixed(1)+'km logged' : 'Fitness not tracked'}</div></div>`;
+    goalsEl.innerHTML='';
+    const ids=[];
+    a.goals.forEach(g=>{ if(!ids.includes(g.id)) ids.push(g.id); });
+    b.goals.forEach(g=>{ if(!ids.includes(g.id)) ids.push(g.id); });
+    ids.forEach(gid=>{
+      const ga=a.goals.find(g=>g.id===gid), gb=b.goals.find(g=>g.id===gid);
+      const ap=ga?pctFor(prevId,gid):null, bp=gb?pctFor(currentId,gid):null;
+      const label=(gb||ga).label, color=(gb||ga).color||'#0E7C86';
+      const div=document.createElement('div'); div.className='compare-row';
+      div.innerHTML=`<div class="compare-label">${label}</div>
+        <div class="compare-bar-line"><span class="compare-bar-year">Previous</span>${ap===null?'<span class="compare-na">— not tracked</span>':`<div class="compare-bar-track"><div class="compare-bar-fill" style="width:${ap}%;background:${color};opacity:.55"></div></div><span class="compare-bar-pct">${ap}%</span>`}</div>
+        <div class="compare-bar-line"><span class="compare-bar-year">Selected</span>${bp===null?'<span class="compare-na">— not tracked</span>':`<div class="compare-bar-track"><div class="compare-bar-fill" style="width:${bp}%;background:${color}"></div></div><span class="compare-bar-pct">${bp}%</span>`}</div>`;
       goalsEl.appendChild(div);
     });
+  }
+
+  function renderManage() {
+    const cyc=currentCycle(), locked=!!cyc.readOnly;
+    const summary=document.getElementById('manage-cycle-summary');
+    if(!summary) return;
+    summary.textContent = `${locked?'ARCHIVED / READ-ONLY':'ACTIVE'} · ${formatDate(new Date(cyc.startDate))} – ${formatDate(getCycleEndDate(viewCycleId))} · ${cyc.goals.length} priorities`;
+    const label=document.getElementById('manage-label'), start=document.getElementById('manage-start'), rt=document.getElementById('manage-run-target'), ww=document.getElementById('manage-workout-weight');
+    label.value=cyc.label; start.value=cyc.startDate; rt.value=Number(cyc.runTarget)||0; ww.value=Number(cyc.workoutWeight)||0;
+    [label,start,rt,ww].forEach(x=>x.disabled=locked);
+    const weightTotal=totalConfiguredWeight(viewCycleId);
+    const ws=document.getElementById('manage-weight-summary');
+    ws.textContent = `Total scoring weight: ${weightTotal}%${weightTotal===100?' ✓':' — adjust goal/workout weights to total 100%'}`;
+    ws.style.color = weightTotal===100 ? 'var(--good)' : 'var(--warn)';
+    document.getElementById('save-cycle-config-btn').style.display=locked?'none':'inline-block';
+    document.getElementById('add-goal-btn').style.display=locked?'none':'inline-block';
+    const ed=document.getElementById('goal-editor'); ed.innerHTML='';
+    cyc.goals.forEach((g,idx)=>{
+      const row=document.createElement('div'); row.className='goal-edit-row';
+      row.innerHTML=`<div class="goal-edit-grid">
+        <label>Icon<input class="manage-input ge-icon" value="${g.icon||'🎯'}" ${locked?'disabled':''}></label>
+        <label>Goal<input class="manage-input ge-label" value="${String(g.label).replace(/"/g,'&quot;')}" ${locked?'disabled':''}></label>
+        <label>Weight %<input class="manage-input ge-weight" type="number" min="0" max="100" step="1" value="${Number(g.weight)||0}" ${locked?'disabled':''}></label>
+        <label>Target<input class="manage-input ge-target" type="number" min="1" value="${g.target}" ${locked?'disabled':''}></label>
+        <label>Unit<input class="manage-input ge-unit" value="${String(g.unit||'items').replace(/"/g,'&quot;')}" ${locked?'disabled':''}></label>
+        <label>Description<input class="manage-input ge-desc" value="${String(g.description||'').replace(/"/g,'&quot;')}" ${locked?'disabled':''}></label>
+        ${locked?'':`<button class="danger-action ge-delete" data-idx="${idx}">Remove</button>`}
+      </div>`;
+      if(!locked){
+        const saveGoal=()=>{
+          const oldTarget=g.target;
+          g.icon=row.querySelector('.ge-icon').value.trim()||'🎯';
+          g.label=row.querySelector('.ge-label').value.trim()||`Goal ${idx+1}`;
+          g.weight=Math.max(0,Number(row.querySelector('.ge-weight').value)||0);
+          g.target=Math.max(1,parseInt(row.querySelector('.ge-target').value)||1);
+          g.unit=row.querySelector('.ge-unit').value.trim()||'items';
+          g.description=row.querySelector('.ge-desc').value.trim();
+          if(g.target!==oldTarget){
+            const items=(g.items||[]).slice(0,g.target);
+            while(items.length<g.target) items.push(`${g.label} ${items.length+1}`);
+            g.items=items;
+          }
+          persistCycleConfigs(); renderAll();
+        };
+        row.querySelectorAll('input').forEach(i=>i.addEventListener('change',saveGoal));
+        row.querySelector('.ge-delete').addEventListener('click',()=>{
+          if(confirm(`Remove “${g.label}” from this cycle?`)){ cyc.goals.splice(idx,1); persistCycleConfigs(); renderAll(); }
+        });
+      }
+      ed.appendChild(row);
+    });
+  }
+
+  function refreshCycleSelect() {
+    const cycleSelect=document.getElementById('cycle-select');
+    cycleSelect.innerHTML='';
+    cycleIdsSorted().forEach(id=>{
+      const opt=document.createElement('option'); opt.value=id;
+      opt.textContent=CYCLES[id].label+(CYCLES[id].readOnly?' (archived)':' (active)');
+      cycleSelect.appendChild(opt);
+    });
+    cycleSelect.value=viewCycleId;
+  }
+
+  async function createNewCycle() {
+    const current=currentCycle();
+    const suggestedStart=new Date(getCycleEndDate(viewCycleId)); suggestedStart.setDate(suggestedStart.getDate()+1);
+    const iso=suggestedStart.toISOString().slice(0,10);
+    const label=prompt('Name for the new 12-week cycle:', `Year ${cycleIdsSorted().length+1}`);
+    if(!label) return;
+    const startDate=prompt('Start date (YYYY-MM-DD):', iso);
+    if(!startDate || !/^\d{4}-\d{2}-\d{2}$/.test(startDate)){ alert('Please use YYYY-MM-DD.'); return; }
+    const copy=confirm('Copy the current cycle priorities as a starting template?\n\nOK = copy priorities\nCancel = start blank');
+    Object.keys(CYCLES).forEach(id=>{ if(!CYCLES[id].readOnly) CYCLES[id].readOnly=true; });
+    const id='cycle_'+Date.now();
+    const goals=copy?JSON.parse(JSON.stringify(current.goals)):[];
+    const split=copy?JSON.parse(JSON.stringify(current.split||[])):JSON.parse(JSON.stringify(BASE_CYCLES.y2.split||[]));
+    CYCLES[id]={id,label,startDate,totalWeeks:12,readOnly:false,runTarget:copy?(Number(current.runTarget)||0):0,runTotal:copy?(Number(current.runTarget)||0)*12:0,workoutWeight:copy?(Number(current.workoutWeight)||0):0,split,goals,seedState:{completed:{},weeklyKm:{}}};
+    persistCycleConfigs();
+    cycleStates[id]=await loadCycle(id);
+    viewCycleId=id; state=cycleStates[id]; refreshCycleSelect(); renderAll(); switchTab('manage');
   }
 
   function renderAll() {
@@ -1001,6 +1195,7 @@
     renderGoals();
     renderWorkout();
     renderCompare();
+    renderManage();
   }
 
   // Tab switching
@@ -1013,15 +1208,8 @@
     btn.addEventListener("click", () => switchTab(btn.dataset.tab));
   });
 
-  // Cycle switching
+  // Cycle switching and cycle management
   const cycleSelect = document.getElementById("cycle-select");
-  Object.keys(CYCLES).forEach(id => {
-    const opt = document.createElement("option");
-    opt.value = id;
-    opt.textContent = CYCLES[id].label + (CYCLES[id].readOnly ? " (archived)" : " (active)");
-    cycleSelect.appendChild(opt);
-  });
-  cycleSelect.value = viewCycleId;
   cycleSelect.addEventListener("change", (e) => {
     viewCycleId = e.target.value;
     state = cycleStates[viewCycleId];
@@ -1030,14 +1218,34 @@
   });
 
   document.getElementById("export-btn").addEventListener("click", exportData);
+  document.getElementById('new-cycle-btn').addEventListener('click', createNewCycle);
+  document.getElementById('save-cycle-config-btn').addEventListener('click',()=>{
+    const cyc=currentCycle(); if(cyc.readOnly) return;
+    cyc.label=document.getElementById('manage-label').value.trim()||cyc.label;
+    cyc.startDate=document.getElementById('manage-start').value||cyc.startDate;
+    cyc.runTarget=Math.max(0,Number(document.getElementById('manage-run-target').value)||0);
+    cyc.runTotal=cyc.runTarget*(cyc.totalWeeks||12);
+    cyc.workoutWeight=Math.max(0,Number(document.getElementById('manage-workout-weight').value)||0);
+    persistCycleConfigs(); refreshCycleSelect(); renderAll();
+  });
+  document.getElementById('add-goal-btn').addEventListener('click',()=>{
+    const cyc=currentCycle(); if(cyc.readOnly) return;
+    const id='goal_'+Date.now();
+    cyc.goals.push({id,label:'New Priority',icon:'🎯',weight:0,target:1,unit:'item',color:'#0E7C86',description:'',items:['New Priority 1']});
+    persistCycleConfigs(); renderAll();
+  });
 
   // Init
   (async () => {
     setSyncStatus("loading");
     document.getElementById("header-avatar-img").src = PROFILE_IMG;
-    cycleStates.y1 = await loadCycle("y1");
-    cycleStates.y2 = await loadCycle("y2");
+    await loadCycleConfigs();
+    const ids=cycleIdsSorted();
+    const active=ids.find(id=>!CYCLES[id].readOnly);
+    viewCycleId=active || ids[ids.length-1];
+    for (const id of ids) cycleStates[id] = await loadCycle(id);
     state = cycleStates[viewCycleId];
+    refreshCycleSelect();
     renderAll();
     setSyncStatus("synced");
   })();
