@@ -45,3 +45,22 @@ Year 2 scoring weights:
 The overall score is now a weighted score rather than an item-count average. Goal weights and the Workout weight can be adjusted from Manage for future cycles. The Manage tab shows the total configured scoring weight and flags it when it is not 100%.
 
 Existing local progress is preserved. V4 migrates older v3 cycle configurations by adding these weights when they are missing.
+
+V5 PHOTO APP ICON
+-----------------
+This version keeps the weighted-scoring PWA and uses the profile photograph
+already embedded in index.html as the installed app icon.
+
+Updated:
+- icons/icon-16.png through icon-512.png
+- manifest.webmanifest
+- index.html icon references
+- sw.js cache version (v5-photo-icon)
+
+To update the installed app:
+1. Upload/replace these files in the GitHub repository and commit to main.
+2. Wait for GitHub Pages deployment to complete.
+3. Open the installed PWA while online, then close and reopen it.
+4. If Android still shows the old/blank icon, remove only the home-screen
+   shortcut and add/install it again from Chrome. The tracker data remains
+   tied to the same site origin, but exporting a backup first is recommended.

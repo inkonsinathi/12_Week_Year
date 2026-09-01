@@ -1,10 +1,17 @@
-const CACHE_NAME = "12wy-pwa-v4-weighted-scoring";
+const CACHE_NAME = "12wy-pwa-v5-photo-icon";
 const APP_SHELL = [
   "./",
   "./index.html",
   "./manifest.webmanifest",
+  "./icons/icon-512.png",
   "./icons/icon-192.png",
-  "./icons/icon-512.png"
+  "./icons/icon-144.png",
+  "./icons/icon-96.png",
+  "./icons/icon-72.png",
+  "./icons/icon-48.png",
+  "./icons/icon-36.png",
+  "./icons/icon-32.png",
+  "./icons/icon-16.png",
 ];
 
 self.addEventListener("install", (event) => {
