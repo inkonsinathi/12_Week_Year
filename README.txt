@@ -1,66 +1,67 @@
-12 WEEK YEAR PWA v4 — FLEXIBLE CYCLES + WEIGHTED SCORING
-=====================================
+12 Week Year Tracker
+GitHub Pages installation and upgrade
 
-WHAT CHANGED
-- Added a Manage tab for cycle configuration.
-- Current cycle priorities can be edited without changing HTML.
-- New cycles can copy the previous priorities or start blank.
-- Starting a new cycle automatically archives the current active cycle.
-- Archived cycles remain read-only and keep their original results.
-- Compare now uses the selected cycle and the immediately previous cycle.
-- Existing Year 1 / Year 2 local data keys remain unchanged.
-- Added proper PWA icons and bumped offline cache to v3.
+1. Before publishing
+On the phone currently running the app, open the tracker and tap Export data.
+Save the JSON somewhere private. Keep the phone's browser site data intact.
+The portrait files will be visible to anyone who can visit the published app.
 
-SAFE UPDATE PROCEDURE
-1. In the currently installed app, tap Export data and save the JSON backup.
-2. In GitHub repository 12_Week_Year, upload/replace index.html, manifest.webmanifest, sw.js, and the icons folder from this package.
-3. Commit the changes to main.
-4. Wait for GitHub Pages to redeploy.
-5. Open the installed app while online once, then close and reopen it.
-6. Your current local progress should remain because the storage keys were preserved.
+2. Upload to the existing repository
+Download and extract the ZIP on your computer. Open the extracted folder.
+At https://github.com/inkonsinathi/12_Week_Year, open the Code tab on main,
+then choose Add file > Upload files. Drag the files below and the entire
+icons folder from the extracted folder into the upload area:
 
-HOW TO START A FUTURE CYCLE
-1. Open Manage.
-2. Tap New Cycle.
-3. Enter the cycle name and start date.
-4. Choose whether to copy the current priorities or start blank.
-5. Edit/add/remove goals in Manage.
-6. Set the weekly fitness target to 0 if you do not want fitness tracked in that cycle.
+  index.html
+  manifest.webmanifest
+  sw.js
+  README.txt
+  icons/ (five PNG files)
 
-IMPORTANT
-Do not clear Chrome site data for the GitHub Pages address unless you have exported a backup first.
+Upload the contents at the repository root, with the PNGs inside icons/.
+Leave the ZIP, the enclosing extracted folder and your private JSON out of
+the upload. Commit the changes. If main is protected, commit to a branch and
+merge it via a pull request.
 
-V4 WEIGHTED SCORING
--------------------
-Year 2 scoring weights:
-- UNICEF Innocenti Units: 25%
-- EUCLID Academic Program: 15%
-- Infonex Proposals: 10%
-- Professional Courses: 10%
-- House Finishing: 10%
-- Workout: 10%
-- New Consultancy Secured: 10%
-- Books: 10%
+3. Verify GitHub Pages
+Keep the existing Pages source and URL. For branch-based Pages on this
+repository, Settings > Pages should show main and / (root). Once the Pages
+deployment succeeds in Actions, open the app in Chrome on the original phone
+at https://inkonsinathi.github.io/12_Week_Year/ and refresh while online.
 
-The overall score is now a weighted score rather than an item-count average. Goal weights and the Workout weight can be adjusted from Manage for future cycles. The Manage tab shows the total configured scoring weight and flags it when it is not 100%.
+Check the Dashboard for the overall chart and Compare for the seven goals.
+Confirm your earlier results are present. The app upgrades the existing
+Year 3 setup found on your device. If the old Year 3 already has logged
+progress, the previous setup appears as a separate read-only cycle. The new
+Year 3 setup uses the agreed 100-point goal structure.
 
-Existing local progress is preserved. V4 migrates older v3 cycle configurations by adding these weights when they are missing.
+4. Install or refresh the portrait icon
+On Android, open the published app in Chrome and use the app's Install
+button if offered, or Chrome's menu > Add to home screen > Install.
+On iPhone, open the published app in Safari and use Share > Add to Home Screen.
+If the existing icon stays unchanged, verify the cycles in your browser,
+make a new full backup, and remove just the old home-screen shortcut if
+your phone offers that option. Keep the browser site data. Then add the
+app again from the same browser. An existing installed icon may take time
+to refresh.
 
-V5 PHOTO APP ICON
------------------
-This version keeps the weighted-scoring PWA and uses the profile photograph
-already embedded in index.html as the installed app icon.
+5. Backup and restore
+Export data now includes all cycle settings, milestones and progress.
+Manage > Import backup restores a full export. An import replaces the
+matching saved cycles after confirmation. Export the current device data
+first if you have added entries. The supplied older JSON can also be
+restored with the built-in historical setup. If Year 3 is missing from the
+device, enter its original start date when prompted. Older exports may omit
+custom settings, so export again from the original phone after upgrading
+before switching devices.
 
-Updated:
-- icons/icon-16.png through icon-512.png
-- manifest.webmanifest
-- index.html icon references
-- sw.js cache version (v5-photo-icon)
-
-To update the installed app:
-1. Upload/replace these files in the GitHub repository and commit to main.
-2. Wait for GitHub Pages deployment to complete.
-3. Open the installed PWA while online, then close and reopen it.
-4. If Android still shows the old/blank icon, remove only the home-screen
-   shortcut and add/install it again from Chrome. The tracker data remains
-   tied to the same site origin, but exporting a backup first is recommended.
+Scoring from Year 3
+- Work Deliverables Completed 25, Proposals & New Consultancies 10,
+  Online Professional Course 10, Academic Studies 20,
+  Home Improvements and Personal Life 10, Books 5,
+  Workout and Healthy Eating 20.
+- The workout log uses Weeks 1-10 of each 12-week cycle. Distance earns
+  up to 10 points proportionally to 320 km. The pace guide is 32 km/week.
+  Weight loss earns 2 points per kg lost, up to 10 points.
+- Goal comparisons use points earned divided by points available. Historical
+  categories use the original weights and original workout targets.
